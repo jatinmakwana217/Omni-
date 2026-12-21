@@ -1,0 +1,395 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Primitive Helpers
+    // ===============================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'jatinmakwana216@gmail.com'
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ===============================================================
+    // Validation Blueprints (synchronized with firebase-blueprint.json)
+    // ===============================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'orgName', 'seeded', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'orgName', 'seeded', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 3, 200)
+        && isValidString(data.orgName, 1, 80)
+        && data.seeded is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRepository(data) {
+      return data.keys().hasAll([
+          'ownerId', 'fullName', 'orgName', 'description', 'defaultBranch',
+          'language', 'visibility', 'stars', 'defaultPoolId', 'defaultImageId',
+          'oidcEnabled', 'requireApproval', 'workflowCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'fullName', 'orgName', 'description', 'defaultBranch',
+          'language', 'visibility', 'stars', 'defaultPoolId', 'defaultImageId',
+          'oidcEnabled', 'requireApproval', 'workflowCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.fullName, 3, 160)
+        && data.fullName.matches('^[a-zA-Z0-9_.\\-]+/[a-zA-Z0-9_.\\-]+$')
+        && isValidString(data.orgName, 1, 80)
+        && isValidString(data.description, 0, 400)
+        && isValidString(data.defaultBranch, 1, 100)
+        && isValidString(data.language, 0, 60)
+        && data.visibility in ['public', 'private', 'internal']
+        && isValidNumber(data.stars, 0, 10000000)
+        && isValidString(data.defaultPoolId, 0, 128)
+        && isValidString(data.defaultImageId, 0, 128)
+        && data.oidcEnabled is bool
+        && data.requireApproval is bool
+        && isValidNumber(data.workflowCount, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRunnerImage(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'tag', 'baseImage', 'architecture', 'registry',
+          'tools', 'setupScript', 'hardeningProfile', 'ephemeralOnly',
+          'dockerfile', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'tag', 'baseImage', 'architecture', 'registry',
+          'tools', 'setupScript', 'hardeningProfile', 'ephemeralOnly',
+          'dockerfile', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 2, 80)
+        && data.name.matches('^[a-z0-9][a-z0-9._\\-]*$')
+        && isValidString(data.tag, 1, 40)
+        && isValidString(data.baseImage, 3, 160)
+        && data.architecture in ['amd64', 'arm64', 'multi-arch']
+        && isValidString(data.registry, 3, 160)
+        && data.tools is list
+        && data.tools.size() <= 16
+        && (data.tools.size() == 0 || (data.tools[0] is string && data.tools[0].size() >= 1 && data.tools[0].size() <= 40))
+        && isValidString(data.setupScript, 0, 4000)
+        && data.hardeningProfile in ['rootless-strict', 'ephemeral-microvm', 'privileged-dind']
+        && data.ephemeralOnly is bool
+        && isValidString(data.dockerfile, 0, 8000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRunnerPool(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'label', 'provider', 'architecture',
+          'vcpu', 'memoryGb', 'diskGb', 'gpuType',
+          'minReplicas', 'maxReplicas', 'activeReplicas',
+          'scaleToZero', 'cooldownSec', 'ephemeral',
+          'repoScope', 'imageId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'label', 'provider', 'architecture',
+          'vcpu', 'memoryGb', 'diskGb', 'gpuType',
+          'minReplicas', 'maxReplicas', 'activeReplicas',
+          'scaleToZero', 'cooldownSec', 'ephemeral',
+          'repoScope', 'imageId', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.label, 2, 64)
+        && data.label.matches('^[a-z0-9][a-z0-9\\-_]*$')
+        && data.provider in ['kubernetes-arc', 'firecracker-vm', 'docker-swarm', 'bare-metal']
+        && data.architecture in ['amd64', 'arm64']
+        && isValidNumber(data.vcpu, 1, 256)
+        && isValidNumber(data.memoryGb, 1, 1024)
+        && isValidNumber(data.diskGb, 10, 4096)
+        && isValidString(data.gpuType, 0, 60)
+        && isValidNumber(data.minReplicas, 0, 500)
+        && isValidNumber(data.maxReplicas, 1, 500)
+        && data.minReplicas <= data.maxReplicas
+        && isValidNumber(data.activeReplicas, 0, 500)
+        && data.activeReplicas <= data.maxReplicas
+        && data.scaleToZero is bool
+        && isValidNumber(data.cooldownSec, 10, 3600)
+        && data.ephemeral is bool
+        && data.repoScope in ['all-org-repos', 'selected-repos', 'public-only']
+        && isValidString(data.imageId, 0, 128)
+        && data.status in ['active', 'paused', 'draining']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkflowRun(data) {
+      return data.keys().hasAll([
+          'ownerId', 'repoFullName', 'branch', 'commitSha', 'workflowName',
+          'poolId', 'poolName', 'imageName', 'status', 'trigger',
+          'oidcVerified', 'durationSec', 'runnerNode', 'stepsSummary',
+          'logExcerpt', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'repoFullName', 'branch', 'commitSha', 'workflowName',
+          'poolId', 'poolName', 'imageName', 'status', 'trigger',
+          'oidcVerified', 'durationSec', 'runnerNode', 'stepsSummary',
+          'logExcerpt', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.repoFullName, 3, 160)
+        && data.repoFullName.matches('^[a-zA-Z0-9_.\\-]+/[a-zA-Z0-9_.\\-]+$')
+        && isValidString(data.branch, 1, 100)
+        && isValidString(data.commitSha, 4, 40)
+        && isValidString(data.workflowName, 1, 120)
+        && isValidId(data.poolId)
+        && isValidString(data.poolName, 1, 80)
+        && isValidString(data.imageName, 1, 120)
+        && data.status in ['queued', 'running', 'succeeded', 'failed', 'cancelled']
+        && data.trigger in ['manual', 'push', 'pull_request', 'schedule', 'deployment']
+        && data.oidcVerified is bool
+        && isValidNumber(data.durationSec, 0, 86400)
+        && isValidString(data.runnerNode, 1, 120)
+        && isValidString(data.stepsSummary, 0, 2000)
+        && isValidString(data.logExcerpt, 0, 16000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSecurityPolicy(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'enforcement', 'scope',
+          'description', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'enforcement', 'scope',
+          'description', 'enabled', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && isValidString(data.name, 2, 100)
+        && data.category in ['oidc', 'isolation', 'registry', 'approval', 'network']
+        && data.enforcement in ['enforce', 'audit']
+        && isValidString(data.scope, 1, 120)
+        && isValidString(data.description, 4, 500)
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin() && isValidId(adminId);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'orgName', 'seeded', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /repositories/{repoId} {
+      allow get: if isSignedIn() && isValidId(repoId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(repoId)
+        && isValidRepository(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(repoId)
+        && isValidRepository(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().fullName == existing().fullName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'description', 'defaultBranch', 'language', 'visibility', 'stars',
+            'defaultPoolId', 'defaultImageId', 'oidcEnabled', 'requireApproval',
+            'workflowCount', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(repoId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /runnerImages/{imageId} {
+      allow get: if isSignedIn() && isValidId(imageId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(imageId)
+        && isValidRunnerImage(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(imageId)
+        && isValidRunnerImage(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'tag', 'baseImage', 'architecture', 'registry', 'tools',
+            'setupScript', 'hardeningProfile', 'ephemeralOnly', 'dockerfile', 'updatedAt'
+          ]))
+        );
+      allow delete: if isVerifiedUser() && isValidId(imageId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /runnerPools/{poolId} {
+      allow get: if isSignedIn() && isValidId(poolId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(poolId)
+        && isValidRunnerPool(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(poolId)
+        && isValidRunnerPool(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['minReplicas', 'maxReplicas', 'activeReplicas', 'scaleToZero', 'cooldownSec', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'activeReplicas', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'label', 'provider', 'architecture', 'vcpu', 'memoryGb', 'diskGb', 'gpuType',
+              'minReplicas', 'maxReplicas', 'activeReplicas', 'scaleToZero', 'cooldownSec',
+              'ephemeral', 'repoScope', 'imageId', 'status', 'updatedAt'
+            ])
+          ))
+        );
+      allow delete: if isVerifiedUser() && isValidId(poolId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /workflowRuns/{runId} {
+      allow get: if isSignedIn() && isValidId(runId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(runId)
+        && isValidWorkflowRun(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/runnerPools/$(incoming().poolId))
+        && (
+          get(/databases/$(database)/documents/runnerPools/$(incoming().poolId)).data.ownerId == request.auth.uid
+          || isAdmin()
+        );
+      allow update: if isVerifiedUser()
+        && isValidId(runId)
+        && isValidWorkflowRun(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().poolId == existing().poolId
+        && incoming().repoFullName == existing().repoFullName
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid
+            && !(existing().status in ['succeeded', 'failed', 'cancelled'])
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'commitSha', 'oidcVerified', 'durationSec', 'runnerNode',
+              'stepsSummary', 'logExcerpt', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(runId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /securityPolicies/{policyId} {
+      allow get: if isSignedIn() && isValidId(policyId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(policyId)
+        && isValidSecurityPolicy(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(policyId)
+        && isValidSecurityPolicy(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['enabled', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['enforcement', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'enforcement', 'scope', 'description', 'enabled', 'updatedAt'])
+          ))
+        );
+      allow delete: if isVerifiedUser() && isValidId(policyId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+  }
+}

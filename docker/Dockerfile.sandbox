@@ -1,0 +1,67 @@
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    DISPLAY=:99 \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
+    NODE_MAJOR=22
+
+# Core polyglot runtimes, compilers, CLI tools, and X11/noVNC display stack
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    wget \
+    git \
+    unzip \
+    zip \
+    sudo \
+    tmux \
+    nano \
+    vim \
+    htop \
+    build-essential \
+    cmake \
+    pkg-config \
+    python3 \
+    python3-pip \
+    python3-venv \
+    python3-tk \
+    python3-pygame \
+    golang-go \
+    openjdk-21-jdk-headless \
+    php-cli \
+    ruby \
+    lua5.4 \
+    sqlite3 \
+    ffmpeg \
+    xvfb \
+    fluxbox \
+    x11vnc \
+    novnc \
+    websockify \
+    mesa-utils \
+    pulseaudio \
+    && curl -fsSL https://deb.nodesource.com/setup_${NODE_MAJOR}.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && npm install -g pnpm yarn live-server \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root runner user with workspace ownership
+RUN useradd -m -s /bin/bash runner \
+    && mkdir -p /workspace \
+    && chown -R runner:runner /workspace
+
+COPY docker/entrypoint.sh /usr/local/bin/omnirunner-entrypoint.sh
+RUN chmod +x /usr/local/bin/omnirunner-entrypoint.sh
+
+USER runner
+WORKDIR /workspace
+
+# Install Rust toolchain for runner user
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+ENV PATH="/home/runner/.cargo/bin:${PATH}"
+
+EXPOSE 3000 5173 6080 8000 8080
+
+ENTRYPOINT ["/usr/local/bin/omnirunner-entrypoint.sh"]

@@ -1,0 +1,6 @@
+{
+  "name": "ForgeRunner",
+  "description": "Open-source GitHub Runner platform for running secure deployment workflows across any repository with custom runner images and automatic scaling.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

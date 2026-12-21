@@ -1,0 +1,46 @@
+services:
+  control-plane:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Configure optional secrets via your environment or .env (never commit secrets)
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+    restart: unless-stopped
+
+  sandbox:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.sandbox
+    image: omnirunner/sandbox:ubuntu-24.04
+    ports:
+      - "6080:6080"
+    environment:
+      DISPLAY: ":99"
+      SCREEN_RESOLUTION: "1280x720x24"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 4G
+    volumes:
+      - sandbox_workspace:/workspace
+    stdin_open: true
+    tty: true
+
+volumes:
+  sandbox_workspace:

@@ -1,0 +1,503 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace operator profile stored with strict PII isolation.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "orgName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "seeded": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "orgName", "seeded", "createdAt", "updatedAt"]
+    },
+    "Repository": {
+      "title": "Repository",
+      "description": "Connected GitHub repository configured for ForgeRunner secure deployment workflows.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_.\\-]+/[a-zA-Z0-9_.\\-]+$"
+        },
+        "orgName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "defaultBranch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "private", "internal"]
+        },
+        "stars": {
+          "type": "number"
+        },
+        "defaultPoolId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "defaultImageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "oidcEnabled": {
+          "type": "boolean"
+        },
+        "requireApproval": {
+          "type": "boolean"
+        },
+        "workflowCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "fullName",
+        "orgName",
+        "description",
+        "defaultBranch",
+        "language",
+        "visibility",
+        "stars",
+        "defaultPoolId",
+        "defaultImageId",
+        "oidcEnabled",
+        "requireApproval",
+        "workflowCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RunnerImage": {
+      "title": "RunnerImage",
+      "description": "Custom OCI/Docker runner image specification with preinstalled toolchains and hardening profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9][a-z0-9._\\-]*$"
+        },
+        "tag": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "baseImage": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "architecture": {
+          "type": "string",
+          "enum": ["amd64", "arm64", "multi-arch"]
+        },
+        "registry": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "tools": {
+          "type": "array",
+          "description": "Preinstalled CLI toolchains and runtimes (max 16 items)."
+        },
+        "setupScript": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "hardeningProfile": {
+          "type": "string",
+          "enum": ["rootless-strict", "ephemeral-microvm", "privileged-dind"]
+        },
+        "ephemeralOnly": {
+          "type": "boolean"
+        },
+        "dockerfile": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "tag",
+        "baseImage",
+        "architecture",
+        "registry",
+        "tools",
+        "setupScript",
+        "hardeningProfile",
+        "ephemeralOnly",
+        "dockerfile",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RunnerPool": {
+      "title": "RunnerPool",
+      "description": "Autoscaling runner scale set configuration with compute bounds and isolation guarantees.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "label": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9\\-_]*$"
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["kubernetes-arc", "firecracker-vm", "docker-swarm", "bare-metal"]
+        },
+        "architecture": {
+          "type": "string",
+          "enum": ["amd64", "arm64"]
+        },
+        "vcpu": {
+          "type": "number"
+        },
+        "memoryGb": {
+          "type": "number"
+        },
+        "diskGb": {
+          "type": "number"
+        },
+        "gpuType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "minReplicas": {
+          "type": "number"
+        },
+        "maxReplicas": {
+          "type": "number"
+        },
+        "activeReplicas": {
+          "type": "number"
+        },
+        "scaleToZero": {
+          "type": "boolean"
+        },
+        "cooldownSec": {
+          "type": "number"
+        },
+        "ephemeral": {
+          "type": "boolean"
+        },
+        "repoScope": {
+          "type": "string",
+          "enum": ["all-org-repos", "selected-repos", "public-only"]
+        },
+        "imageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "paused", "draining"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "label",
+        "provider",
+        "architecture",
+        "vcpu",
+        "memoryGb",
+        "diskGb",
+        "gpuType",
+        "minReplicas",
+        "maxReplicas",
+        "activeReplicas",
+        "scaleToZero",
+        "cooldownSec",
+        "ephemeral",
+        "repoScope",
+        "imageId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkflowRun": {
+      "title": "WorkflowRun",
+      "description": "Recorded workflow execution across a repository and autoscaling runner pool.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "repoFullName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[a-zA-Z0-9_.\\-]+/[a-zA-Z0-9_.\\-]+$"
+        },
+        "branch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "commitSha": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40
+        },
+        "workflowName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "poolId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "poolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "imageName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["queued", "running", "succeeded", "failed", "cancelled"]
+        },
+        "trigger": {
+          "type": "string",
+          "enum": ["manual", "push", "pull_request", "schedule", "deployment"]
+        },
+        "oidcVerified": {
+          "type": "boolean"
+        },
+        "durationSec": {
+          "type": "number"
+        },
+        "runnerNode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "stepsSummary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "logExcerpt": {
+          "type": "string",
+          "maxLength": 16000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "repoFullName",
+        "branch",
+        "commitSha",
+        "workflowName",
+        "poolId",
+        "poolName",
+        "imageName",
+        "status",
+        "trigger",
+        "oidcVerified",
+        "durationSec",
+        "runnerNode",
+        "stepsSummary",
+        "logExcerpt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SecurityPolicy": {
+      "title": "SecurityPolicy",
+      "description": "Organization-wide zero-trust deployment policy applied across repositories.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["oidc", "isolation", "registry", "approval", "network"]
+        },
+        "enforcement": {
+          "type": "string",
+          "enum": ["enforce", "audit"]
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 500
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "enforcement",
+        "scope",
+        "description",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile records strictly isolated per authenticated user."
+    },
+    "/repositories/{repoId}": {
+      "schema": { "$ref": "#/entities/Repository" },
+      "description": "Connected GitHub repositories and their deployment policy configuration."
+    },
+    "/runnerImages/{imageId}": {
+      "schema": { "$ref": "#/entities/RunnerImage" },
+      "description": "Custom OCI/Docker runner image definitions and Dockerfiles."
+    },
+    "/runnerPools/{poolId}": {
+      "schema": { "$ref": "#/entities/RunnerPool" },
+      "description": "Autoscaling runner pools with compute bounds and isolation flags."
+    },
+    "/workflowRuns/{runId}": {
+      "schema": { "$ref": "#/entities/WorkflowRun" },
+      "description": "Workflow execution records linked to active runner pools."
+    },
+    "/securityPolicies/{policyId}": {
+      "schema": { "$ref": "#/entities/SecurityPolicy" },
+      "description": "Organization-wide zero-trust deployment guardrails."
+    }
+  }
+}
